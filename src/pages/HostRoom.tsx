@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Race3D } from '../components/Race3D';
 import {
-  ConnectionBanner, Countdown, DemoBanner, fmtTime, Goat, Leaderboard, Logo, QrCode, Track,
+  Confetti, ConnectionBanner, Countdown, DemoBanner, fmtTime, Goat, Leaderboard, Logo, QrCode, Trophy,
 } from '../components/ui';
 import { getBackend } from '../lib/backend';
 import { config } from '../lib/config';
@@ -159,14 +160,14 @@ function HostScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof use
                 </span>
               ))}
             </div>
+            <div className="corner-join">{joinBlock(true)}</div>
             <div className="timer mono">
               {fmtTime(Math.min(Date.parse(s.race.ends_at) - Date.parse(s.race.starts_at), Date.parse(s.race.ends_at) - now))}
             </div>
           </div>
-          <Track lanes={s.lanes} participants={s.participants} live={now >= Date.parse(s.race.starts_at)} />
+          <Race3D lanes={s.lanes} participants={s.participants} live={now >= Date.parse(s.race.starts_at)} serverNow={room.serverNow} />
           <div className="hint-big">{now < Date.parse(s.race.starts_at) ? 'Приготовьтесь кричать!' : 'Кричите «БЕЕЕ!» в телефон!'}</div>
           <Countdown msLeft={Date.parse(s.race.starts_at) - now} />
-          <div className="corner-join">{joinBlock(true)}</div>
         </section>
       )}
 
@@ -175,11 +176,11 @@ function HostScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof use
           <div className="winner">
             {s.race.winner_participant_id ? (
               <>
-                {(() => {
-                  const lane = s.lanes.find((l) => l.participant_id === s.race!.winner_participant_id);
-                  const c = LANE_COLORS[lane?.lane ?? 1];
-                  return <Goat color={c.main} dark={c.dark} size={220} running />;
-                })()}
+                <Confetti />
+                <div className="winner__stage">
+                  <Goat lane={s.lanes.find((l) => l.participant_id === s.race!.winner_participant_id)?.lane ?? 1} size={260} className="goat--jump" />
+                  <Trophy size={190} />
+                </div>
                 <h1>Победа: {name(s.race.winner_participant_id)}!</h1>
                 <p className="muted">{s.race.finish_reason === 'time' ? 'Время вышло — эта коза убежала дальше' : 'Первой добежала до финиша'}</p>
               </>
@@ -187,7 +188,6 @@ function HostScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof use
               <h1>{s.race.finish_reason === 'cancelled' ? 'Заезд отменён' : 'Ничья! Козы не поделили луг'}</h1>
             )}
           </div>
-          <Track lanes={s.lanes} participants={s.participants} live={false} />
           <div className="host__after">
             <div className="card stack">
               <h2>Таблица побед</h2>
@@ -206,7 +206,9 @@ function HostScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof use
       )}
 
       {status === 'closed' && (
-        <section className="page--center stack">
+        <section className="page--center stack host__closed">
+          <Confetti count={40} />
+          <Trophy size={220} />
           <h1>Спасибо за игру!</h1>
           <div className="card stack">
             <h2>Итоговая таблица</h2>

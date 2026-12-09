@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ConnectionBanner, Countdown, DemoBanner, fmtTime, Goat, Leaderboard, Logo } from '../components/ui';
+import { BouncyGoat, Race3D } from '../components/Race3D';
+import { Confetti, ConnectionBanner, Countdown, DemoBanner, fmtTime, Goat, Leaderboard, Logo, Trophy } from '../components/ui';
 import { getBackend } from '../lib/backend';
 import { config } from '../lib/config';
 import { errorCode, errorText } from '../lib/errors';
@@ -173,7 +174,7 @@ function GuestScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof us
 
       {status === 'lobby' && (
         <section className="stack center">
-          <div className="emoji">🐐</div>
+          <Goat lane={queuePos % 2 === 0 ? 2 : 1} size={190} float className="goat--spin" />
           <h1>Вы в игре!</h1>
           <p className="lead">Ждём, когда ведущий начнёт заезд.</p>
           <p className="muted">{queuePos <= 2 ? 'Вы бежите в первом заезде!' : `Вы в очереди: ${queuePos}-й`}</p>
@@ -185,8 +186,8 @@ function GuestScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof us
       )}
 
       {status === 'racing' && race && myLane && color && (
-        <section className="stack center racer" style={{ background: color.soft }}>
-          <Goat color={color.main} dark={color.dark} size={170} running={go && mic.level > 0.08} />
+        <section className="stack center racer">
+          <BouncyGoat lane={myLane.lane} getLevel={() => (go && !myLane.finished_at ? mic.level : 0)} size={175} />
           <h2 style={{ color: color.dark }}>Ваша коза — {color.name.toLowerCase()}</h2>
           {now < startsAt && <><p className="lead">Приготовьтесь…</p><Countdown msLeft={startsAt - now} /></>}
           {go && !myLane.finished_at && (
@@ -196,10 +197,10 @@ function GuestScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof us
             </>
           )}
           {myLane.finished_at && <h1>Финиш! 🎉</h1>}
-          <div className="progress"><div style={{ width: `${myLane.progress}%`, background: color.main }} /></div>
+          <Race3D lanes={s.lanes} participants={s.participants} live={now >= startsAt} serverNow={room.serverNow} meId={s.me?.id} variant="mini" />
           <div className="row spread">
             <span>{Math.floor(myLane.progress)}% трассы</span>
-            <span className="mono">{fmtTime(Math.min(endsAt - startsAt, endsAt - now))}</span>
+            <span className="mono timer-sm">{fmtTime(Math.min(endsAt - startsAt, endsAt - now))}</span>
           </div>
           {go && (
             <p className={'ack ' + (ack && Date.now() - ack.t < 1500 ? (ack.ok ? 'ack--ok' : 'ack--quiet') : 'ack--wait')}>
@@ -216,7 +217,7 @@ function GuestScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof us
           <h1>Сейчас бегут другие</h1>
           <p className="lead">{s.lanes.map((l) => name(l.participant_id)).join(' и ')}</p>
           <p className="muted">Болейте громче! Вы в очереди на следующие заезды.</p>
-          <MiniTrack s={s} />
+          <Race3D lanes={s.lanes} participants={s.participants} live={running && now >= startsAt} serverNow={room.serverNow} variant="mini" />
           {micBlock}
         </section>
       )}
@@ -224,11 +225,11 @@ function GuestScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof us
       {status === 'results' && race && (
         <section className="stack center">
           {race.winner_participant_id === s.me?.id ? (
-            <><div className="emoji">🏆</div><h1>Вы победили!</h1></>
+            <><Confetti /><Trophy size={200} /><h1>Вы победили!</h1></>
           ) : myLane ? (
-            <><div className="emoji">🐐</div><h1>{race.winner_participant_id ? 'В этот раз не повезло' : 'Ничья!'}</h1><p className="lead">Поорёте громче в следующий раз!</p></>
+            <><Goat lane={myLane.lane} size={170} float /><h1>{race.winner_participant_id ? 'В этот раз не повезло' : 'Ничья!'}</h1><p className="lead">Поорёте громче в следующий раз!</p></>
           ) : (
-            <><div className="emoji">🏁</div><h1>{race.winner_participant_id ? `Победа: ${name(race.winner_participant_id)}` : 'Ничья!'}</h1></>
+            <><Trophy size={150} /><h1>{race.winner_participant_id ? `Победа: ${name(race.winner_participant_id)}` : 'Ничья!'}</h1></>
           )}
           <p className="muted">Ждём следующий заезд от ведущего.</p>
           <div className="card"><Leaderboard participants={s.participants} highlight={s.me?.id} compact /></div>
@@ -238,23 +239,13 @@ function GuestScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof us
 
       {status === 'closed' && (
         <section className="stack center">
-          <div className="emoji">🏁</div>
+          <Trophy size={170} />
           <h1>Игра завершена</h1>
           <p className="lead">Спасибо, что блеяли с нами!</p>
           <div className="card"><Leaderboard participants={s.participants} highlight={s.me?.id} compact /></div>
         </section>
       )}
     </main>
-  );
-}
-
-function MiniTrack({ s }: { s: RoomStateFull }) {
-  return (
-    <div className="card stack">
-      {s.lanes.map((l) => (
-        <div key={l.lane} className="progress"><div style={{ width: `${l.progress}%`, background: LANE_COLORS[l.lane].main }} /></div>
-      ))}
-    </div>
   );
 }
 
