@@ -4,7 +4,33 @@ import { GOAT_IMG } from './ui';
 
 const SPEED = 10; // % трассы в секунду при громкости 1 (как на сервере)
 
-interface LaneAnim { d: number; spd: number; phase: number }
+export interface LaneAnim { d: number; spd: number; phase: number; lvl: number }
+
+/**
+ * Один шаг плавной анимации дорожки (вызывается каждый кадр).
+ * d — показываемый прогресс: догоняет серверный и чуть предсказывается по громкости,
+ * назад не откатывается. spd — сглаженная скорость 0..1, phase — фаза галопа.
+ */
+export function advanceLane(s: LaneAnim, l: Lane, dt: number, now: number, live: boolean) {
+  const age = l.last_push_at ? Math.max(0, (now - Date.parse(l.last_push_at)) / 1000) : 99;
+  const moving = live && !l.finished_at && age < 0.7;
+  const v = moving ? l.last_level * SPEED : 0;
+  const target = Math.min(100, l.progress + v * Math.min(age, 0.35));
+  if (target < s.d - 4) s.d = target;
+  else s.d += (Math.max(target, s.d) - s.d) * (1 - Math.exp(-dt * 7));
+  s.lvl = moving ? l.last_level : 0;
+  s.spd += (s.lvl - s.spd) * (1 - Math.exp(-dt * 5));
+  s.phase += dt * (3 + s.spd * 16);
+}
+
+/** Трансформация «галопа» для картинки козы */
+export function gallop(s: LaneAnim) {
+  const run = Math.min(1, s.spd * 1.4);
+  const hop = Math.abs(Math.sin(s.phase)) * (2 + 30 * run);
+  const tilt = Math.cos(s.phase) * (1 + 9 * run);
+  const squash = 1 + Math.sin(s.phase * 2) * 0.04 * run;
+  return { run, hop, body: `translateY(${-hop}%) rotate(${-tilt}deg) scale(${2 - squash}, ${squash})` };
+}
 
 /**
  * 3D-трасса: плоскость с двумя дорожками наклонена в перспективе,
@@ -38,25 +64,15 @@ export function Race3D({
       const { lanes: ls, live: isLive } = latest.current;
       let sum = 0;
       for (const l of ls) {
-        const s = (anim.current[l.lane] ??= { d: l.progress, spd: 0, phase: l.lane * 1.7 });
-        const age = l.last_push_at ? Math.max(0, (serverNow() - Date.parse(l.last_push_at)) / 1000) : 99;
-        const moving = isLive && !l.finished_at && age < 0.7;
-        const v = moving ? l.last_level * SPEED : 0;
-        const target = Math.min(100, l.progress + v * Math.min(age, 0.35));
-        if (target < s.d - 4) s.d = target; // новый заезд — сразу на старт
-        else s.d += (Math.max(target, s.d) - s.d) * (1 - Math.exp(-dt * 7)); // назад не дёргаемся
-        s.spd += ((moving ? l.last_level : 0) - s.spd) * (1 - Math.exp(-dt * 5));
-        s.phase += dt * (3 + s.spd * 16);
+        const s = (anim.current[l.lane] ??= { d: l.progress, spd: 0, phase: l.lane * 1.7, lvl: 0 });
+        advanceLane(s, l, dt, serverNow(), isLive);
         sum += s.d;
 
         const r = refs.current[l.lane];
         if (!r) continue;
-        const run = Math.min(1, s.spd * 1.4);
-        const hop = Math.abs(Math.sin(s.phase)) * (2 + 30 * run);
-        const tilt = Math.cos(s.phase) * (1 + 9 * run);
-        const squash = 1 + Math.sin(s.phase * 2) * 0.04 * run;
+        const { run, hop, body } = gallop(s);
         if (r.wrap) r.wrap.style.left = `${4 + s.d * 0.86}%`;
-        if (r.body) r.body.style.transform = `translateY(${-hop}%) rotate(${-tilt}deg) scale(${2 - squash}, ${squash})`;
+        if (r.body) r.body.style.transform = body;
         if (r.shadow) r.shadow.style.transform = `translateX(-50%) scale(${1 - hop / 90})`;
         if (r.dust) r.dust.style.opacity = String(Math.min(1, run * 1.2));
         if (r.trail) r.trail.style.width = `${4 + s.d * 0.86}%`;

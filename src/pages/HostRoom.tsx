@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Race3D } from '../components/Race3D';
+import { RaceScroller } from '../components/RaceScroller';
 import {
   Confetti, ConnectionBanner, Countdown, DemoBanner, fmtTime, Goat, Leaderboard, Logo, QrCode, Trophy,
 } from '../components/ui';
@@ -165,7 +165,7 @@ function HostScreen({ s, room }: { s: RoomStateFull; room: ReturnType<typeof use
               {fmtTime(Math.min(Date.parse(s.race.ends_at) - Date.parse(s.race.starts_at), Date.parse(s.race.ends_at) - now))}
             </div>
           </div>
-          <Race3D lanes={s.lanes} participants={s.participants} live={now >= Date.parse(s.race.starts_at)} serverNow={room.serverNow} />
+          <RaceScroller lanes={s.lanes} participants={s.participants} live={now >= Date.parse(s.race.starts_at)} serverNow={room.serverNow} />
           <div className="hint-big">{now < Date.parse(s.race.starts_at) ? 'Приготовьтесь кричать!' : 'Кричите «БЕЕЕ!» в телефон!'}</div>
           <Countdown msLeft={Date.parse(s.race.starts_at) - now} />
         </section>
